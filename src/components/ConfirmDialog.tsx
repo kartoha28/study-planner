@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import './ConfirmDialog.scss';
 
 interface ConfirmDialogProps {
@@ -16,9 +16,20 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        onCancel();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSubmitting, onCancel]);
+
   return (
     <div
-      className="modal-backdrop"
+      className="confirm-dialog-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"

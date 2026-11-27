@@ -1,4 +1,4 @@
-import { httpClient } from '../api/httpClient';
+import { ApiError, httpClient } from '../api/httpClient';
 import type { NewTaskDto, Task, UpdateTaskDto } from '../types/task';
 
 interface ApiTodo {
@@ -26,6 +26,11 @@ export interface PaginatedTasksResult {
   skip: number;
   limit: number;
 }
+
+// DummyJSON симулює POST /todos/add (завжди повертає id: 255 і не зберігає його на сервері).
+// Тримаємо реєстр створених у поточній сесії завдань, щоб їх можна було переглядати, редагувати і видаляти без 404.
+const clientCreatedTasks = new Map<number, Task>();
+let nextClientTaskId = 255;
 
 function buildClientOwnedDate(seedId: number): string {
   // Client-owned metadata: детермінована дата для завдань із DummyJSON, бо сервер не повертає createdAt
@@ -69,8 +74,19 @@ export const taskRepository = {
   },
 
   async getById(id: number, signal?: AbortSignal): Promise<Task> {
-    const data = await httpClient.get<ApiTodo>(`/todos/${id}`, { signal });
-    return toTask(data);
+    try {
+      const data = await httpClient.get<ApiTodo>(`/todos/${id}`, { signal });
+      return toTask(data);
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 404 &&
+        clientCreatedTasks.has(id)
+      ) {
+        return clientCreatedTasks.get(id)!;
+      }
+      throw error;
+    }
   },
 
   async create(dto: NewTaskDto, signal?: AbortSignal): Promise<Task> {
@@ -84,15 +100,25 @@ export const taskRepository = {
       { signal, requiresAuth: true },
     );
 
+    const uniqueId =
+      clientCreatedTasks.has(data.id) || data.id < nextClientTaskId
+        ? nextClientTaskId
+        : data.id;
+    nextClientTaskId = Math.max(nextClientTaskId + 1, uniqueId + 1);
+
     // Client-owned metadata: DummyJSON не зберігає description, priority, category, createdBy, createdAt
-    return {
+    const createdTask: Task = {
       ...toTask(data),
+      id: uniqueId,
       description: dto.description,
       priority: dto.priority,
       category: dto.category,
       createdBy: dto.createdBy ?? 'Авторизований користувач',
       createdAt: new Date().toISOString(),
     };
+
+    clientCreatedTasks.set(createdTask.id, createdTask);
+    return createdTask;
   },
 
   async update(
@@ -108,27 +134,53 @@ export const taskRepository = {
       apiPayload.completed = updates.completed;
     }
 
-    const data = await httpClient.patch<ApiTodo>(`/todos/${id}`, apiPayload, {
-      signal,
-      requiresAuth: true,
-    });
+    try {
+      const data = await httpClient.patch<ApiTodo>(`/todos/${id}`, apiPayload, {
+        signal,
+        requiresAuth: true,
+      });
 
-    return {
-      id: data.id,
-      title: data.todo,
-      completed: data.completed,
-      ...(updates.description !== undefined && {
-        description: updates.description,
-      }),
-      ...(updates.priority !== undefined && { priority: updates.priority }),
-      ...(updates.category !== undefined && { category: updates.category }),
-    };
+      return {
+        id: data.id,
+        title: data.todo,
+        completed: data.completed,
+        ...(updates.description !== undefined && {
+          description: updates.description,
+        }),
+        ...(updates.priority !== undefined && { priority: updates.priority }),
+        ...(updates.category !== undefined && { category: updates.category }),
+      };
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 404 &&
+        clientCreatedTasks.has(id)
+      ) {
+        const existing = clientCreatedTasks.get(id)!;
+        const merged: Task = { ...existing, ...updates, id };
+        clientCreatedTasks.set(id, merged);
+        return merged;
+      }
+      throw error;
+    }
   },
 
   async delete(id: number, signal?: AbortSignal): Promise<void> {
-    await httpClient.delete<DeleteTodoResponse>(`/todos/${id}`, {
-      signal,
-      requiresAuth: true,
-    });
+    try {
+      await httpClient.delete<DeleteTodoResponse>(`/todos/${id}`, {
+        signal,
+        requiresAuth: true,
+      });
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 404 &&
+        clientCreatedTasks.has(id)
+      ) {
+        clientCreatedTasks.delete(id);
+        return;
+      }
+      throw error;
+    }
   },
 };

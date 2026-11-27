@@ -78,16 +78,7 @@ export function useTasks({ page, pageSize, onNotify }: UseTasksOptions) {
           createdBy: user?.username ?? 'Авторизований користувач',
         });
 
-        setTasks((prev) => {
-          const hasSameId = prev.some((t) => t.id === created.id);
-          const safeTask = hasSameId
-            ? {
-                ...created,
-                id: Math.max(...prev.map((t) => t.id), 255) + 1,
-              }
-            : created;
-          return [safeTask, ...prev];
-        });
+        setTasks((prev) => [created, ...prev]);
         setTotal((prev) => prev + 1);
         onNotify(`Створено завдання «${dto.title}»`, 'success');
       } catch (err) {
