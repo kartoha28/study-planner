@@ -4,6 +4,16 @@ const API_BASE_URL = (RAW_BASE_URL ?? 'https://dummyjson.com').replace(
   '',
 );
 
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  authToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
 export class ApiError extends Error {
   public readonly status?: number;
   public readonly isAborted: boolean;
@@ -48,30 +58,41 @@ export function normalizeHttpError(error: unknown): ApiError {
   return new ApiError('Невідома помилка під час виконання запиту.');
 }
 
-interface RequestOptions {
+export interface HttpRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
+  requiresAuth?: boolean;
 }
 
 async function request<T>(
   endpoint: string,
-  options: RequestOptions = {},
+  options: HttpRequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', body, signal } = options;
+  const { method = 'GET', body, signal, requiresAuth = false } = options;
+
+  if (requiresAuth && !authToken) {
+    throw new ApiError('Для цієї дії потрібна авторизація', { status: 401 });
+  }
+
   const normalizedEndpoint = endpoint.startsWith('/')
     ? endpoint
     : `/${endpoint}`;
   const url = `${API_BASE_URL}${normalizedEndpoint}`;
 
+  const headers: Record<string, string> = {};
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (authToken && (requiresAuth || normalizedEndpoint.startsWith('/auth'))) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
+
   try {
     const response = await fetch(url, {
       method,
       signal,
-      headers:
-        body !== undefined
-          ? { 'Content-Type': 'application/json' }
-          : undefined,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
@@ -95,18 +116,31 @@ async function request<T>(
 }
 
 export const httpClient = {
-  get: <T>(endpoint: string, signal?: AbortSignal) =>
-    request<T>(endpoint, { method: 'GET', signal }),
+  get: <T>(
+    endpoint: string,
+    options?: Omit<HttpRequestOptions, 'method' | 'body'>,
+  ) => request<T>(endpoint, { ...options, method: 'GET' }),
 
-  post: <T>(endpoint: string, body: unknown, signal?: AbortSignal) =>
-    request<T>(endpoint, { method: 'POST', body, signal }),
+  post: <T>(
+    endpoint: string,
+    body: unknown,
+    options?: Omit<HttpRequestOptions, 'method' | 'body'>,
+  ) => request<T>(endpoint, { ...options, method: 'POST', body }),
 
-  patch: <T>(endpoint: string, body: unknown, signal?: AbortSignal) =>
-    request<T>(endpoint, { method: 'PATCH', body, signal }),
+  patch: <T>(
+    endpoint: string,
+    body: unknown,
+    options?: Omit<HttpRequestOptions, 'method' | 'body'>,
+  ) => request<T>(endpoint, { ...options, method: 'PATCH', body }),
 
-  put: <T>(endpoint: string, body: unknown, signal?: AbortSignal) =>
-    request<T>(endpoint, { method: 'PUT', body, signal }),
+  put: <T>(
+    endpoint: string,
+    body: unknown,
+    options?: Omit<HttpRequestOptions, 'method' | 'body'>,
+  ) => request<T>(endpoint, { ...options, method: 'PUT', body }),
 
-  delete: <T>(endpoint: string, signal?: AbortSignal) =>
-    request<T>(endpoint, { method: 'DELETE', signal }),
+  delete: <T>(
+    endpoint: string,
+    options?: Omit<HttpRequestOptions, 'method' | 'body'>,
+  ) => request<T>(endpoint, { ...options, method: 'DELETE' }),
 };

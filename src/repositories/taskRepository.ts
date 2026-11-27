@@ -27,6 +27,13 @@ export interface PaginatedTasksResult {
   limit: number;
 }
 
+function buildClientOwnedDate(seedId: number): string {
+  // Client-owned metadata: детермінована дата для завдань із DummyJSON, бо сервер не повертає createdAt
+  const baseDate = new Date('2026-11-01T10:00:00Z');
+  baseDate.setDate(baseDate.getDate() + (seedId % 25));
+  return baseDate.toISOString();
+}
+
 function toTask(apiTodo: ApiTodo): Task {
   return {
     id: apiTodo.id,
@@ -35,6 +42,9 @@ function toTask(apiTodo: ApiTodo): Task {
     completed: apiTodo.completed,
     priority: 'medium',
     category: 'General',
+    // Client-owned metadata (API не повертає ці поля; заповнюються на стороні клієнта)
+    createdBy: `Користувач #${apiTodo.userId}`,
+    createdAt: buildClientOwnedDate(apiTodo.id),
   };
 }
 
@@ -47,7 +57,7 @@ export const taskRepository = {
     const { limit, skip, signal } = params;
     const data = await httpClient.get<TodosResponse>(
       `/todos?limit=${limit}&skip=${skip}`,
-      signal,
+      { signal },
     );
 
     return {
@@ -59,7 +69,7 @@ export const taskRepository = {
   },
 
   async getById(id: number, signal?: AbortSignal): Promise<Task> {
-    const data = await httpClient.get<ApiTodo>(`/todos/${id}`, signal);
+    const data = await httpClient.get<ApiTodo>(`/todos/${id}`, { signal });
     return toTask(data);
   },
 
@@ -71,15 +81,17 @@ export const taskRepository = {
         completed: false,
         userId: 1,
       },
-      signal,
+      { signal, requiresAuth: true },
     );
 
-    // DummyJSON не зберігає description/priority/category, тож зберігаємо їх як client-only metadata
+    // Client-owned metadata: DummyJSON не зберігає description, priority, category, createdBy, createdAt
     return {
       ...toTask(data),
       description: dto.description,
       priority: dto.priority,
       category: dto.category,
+      createdBy: dto.createdBy ?? 'Авторизований користувач',
+      createdAt: new Date().toISOString(),
     };
   },
 
@@ -96,11 +108,10 @@ export const taskRepository = {
       apiPayload.completed = updates.completed;
     }
 
-    const data = await httpClient.patch<ApiTodo>(
-      `/todos/${id}`,
-      apiPayload,
+    const data = await httpClient.patch<ApiTodo>(`/todos/${id}`, apiPayload, {
       signal,
-    );
+      requiresAuth: true,
+    });
 
     return {
       id: data.id,
@@ -115,6 +126,9 @@ export const taskRepository = {
   },
 
   async delete(id: number, signal?: AbortSignal): Promise<void> {
-    await httpClient.delete<DeleteTodoResponse>(`/todos/${id}`, signal);
+    await httpClient.delete<DeleteTodoResponse>(`/todos/${id}`, {
+      signal,
+      requiresAuth: true,
+    });
   },
 };

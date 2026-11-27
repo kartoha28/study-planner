@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isAbortError, normalizeHttpError } from '../api/httpClient';
+import { ApiError, isAbortError, normalizeHttpError } from '../api/httpClient';
 import { taskRepository } from '../repositories/taskRepository';
 import type { AsyncStatus, NewTaskDto, Task, ToastType } from '../types/task';
+import { useAuth } from './useAuth';
 
 interface UseTasksOptions {
   page: number;
@@ -10,6 +11,7 @@ interface UseTasksOptions {
 }
 
 export function useTasks({ page, pageSize, onNotify }: UseTasksOptions) {
+  const { isAuthenticated, user } = useAuth();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState<AsyncStatus>('loading');
@@ -59,10 +61,23 @@ export function useTasks({ page, pageSize, onNotify }: UseTasksOptions) {
     setReloadTick((prev) => prev + 1);
   }, []);
 
+  const ensureAuthenticated = useCallback(() => {
+    if (!isAuthenticated) {
+      throw new ApiError('Для зміни завдань необхідно увійти в систему', {
+        status: 401,
+      });
+    }
+  }, [isAuthenticated]);
+
   const createTask = useCallback(
     async (dto: NewTaskDto): Promise<void> => {
       try {
-        const created = await taskRepository.create(dto);
+        ensureAuthenticated();
+        const created = await taskRepository.create({
+          ...dto,
+          createdBy: user?.username ?? 'Авторизований користувач',
+        });
+
         setTasks((prev) => {
           const hasSameId = prev.some((t) => t.id === created.id);
           const safeTask = hasSameId
@@ -81,12 +96,13 @@ export function useTasks({ page, pageSize, onNotify }: UseTasksOptions) {
         throw normalized;
       }
     },
-    [onNotify],
+    [ensureAuthenticated, user, onNotify],
   );
 
   const updateTask = useCallback(
     async (id: number, dto: NewTaskDto): Promise<void> => {
       try {
+        ensureAuthenticated();
         const updatedFields = await taskRepository.update(id, dto);
         setTasks((prev) =>
           prev.map((task) =>
@@ -100,15 +116,22 @@ export function useTasks({ page, pageSize, onNotify }: UseTasksOptions) {
         throw normalized;
       }
     },
-    [onNotify],
+    [ensureAuthenticated, onNotify],
   );
 
-  // Optimistic update: миттєво змінюємо UI, а при помилці API відкочуємо назад
   const toggleTask = useCallback(
     async (id: number): Promise<void> => {
       const target = tasks.find((t) => t.id === id);
       if (!target) {
         return;
+      }
+
+      try {
+        ensureAuthenticated();
+      } catch (err) {
+        const normalized = normalizeHttpError(err);
+        onNotify(normalized.message, 'warning');
+        throw normalized;
       }
 
       const previousCompleted = target.completed;
@@ -121,7 +144,6 @@ export function useTasks({ page, pageSize, onNotify }: UseTasksOptions) {
       try {
         await taskRepository.update(id, { completed: nextCompleted });
       } catch (err) {
-        // Rollback при помилці сервера
         setTasks((prev) =>
           prev.map((t) =>
             t.id === id ? { ...t, completed: previousCompleted } : t,
@@ -131,12 +153,13 @@ export function useTasks({ page, pageSize, onNotify }: UseTasksOptions) {
         onNotify(`Не вдалося оновити статус: ${normalized.message}`, 'error');
       }
     },
-    [tasks, onNotify],
+    [tasks, ensureAuthenticated, onNotify],
   );
 
   const deleteTask = useCallback(
     async (id: number): Promise<void> => {
       try {
+        ensureAuthenticated();
         await taskRepository.delete(id);
         setTasks((prev) => prev.filter((t) => t.id !== id));
         setTotal((prev) => Math.max(0, prev - 1));
@@ -147,7 +170,7 @@ export function useTasks({ page, pageSize, onNotify }: UseTasksOptions) {
         throw normalized;
       }
     },
-    [onNotify],
+    [ensureAuthenticated, onNotify],
   );
 
   return {
