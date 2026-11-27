@@ -1,11 +1,11 @@
 import React from 'react';
+import { Link } from 'react-router';
 import type { Priority, Task } from '../types/task';
 import './TaskItem.scss';
 
 interface TaskItemProps {
   task: Task;
   onToggle: (id: number) => void;
-  onSelectDetails: (task: Task) => void;
   onEdit: (task: Task) => void;
   onRequestDelete: (task: Task) => void;
 }
@@ -19,7 +19,6 @@ const PRIORITY_LABELS: Record<Priority, { label: string; modifier: string }> = {
 export const TaskItem: React.FC<TaskItemProps> = ({
   task,
   onToggle,
-  onSelectDetails,
   onEdit,
   onRequestDelete,
 }) => {
@@ -48,13 +47,13 @@ export const TaskItem: React.FC<TaskItemProps> = ({
 
       <div className="task-item__content">
         <div className="task-item__header">
-          <button
-            type="button"
+          <Link
+            to={`/tasks/${task.id}`}
+            state={{ task }}
             className="task-item__title-btn"
-            onClick={() => onSelectDetails(task)}
           >
             {task.title}
-          </button>
+          </Link>
           <div className="task-item__badges">
             <span className={`task-item__priority ${priorityInfo.modifier}`}>
               {priorityInfo.label}
@@ -69,11 +68,11 @@ export const TaskItem: React.FC<TaskItemProps> = ({
       </div>
 
       <div className="task-item__actions">
-        <button
-          type="button"
+        <Link
+          to={`/tasks/${task.id}`}
+          state={{ task }}
           className="task-item__action-btn task-item__action-btn--details"
-          title="Деталі завдання (GET за id)"
-          onClick={() => onSelectDetails(task)}
+          title="Деталі завдання"
           aria-label={`Переглянути деталі ${task.title}`}
         >
           <svg
@@ -90,7 +89,7 @@ export const TaskItem: React.FC<TaskItemProps> = ({
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
             <circle cx="12" cy="12" r="3" />
           </svg>
-        </button>
+        </Link>
 
         <button
           type="button"

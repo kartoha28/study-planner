@@ -1,51 +1,25 @@
 @use '../styles/variables' as *;
 
-.task-form-trigger-wrapper {
-  margin-bottom: 1.25rem;
-}
-
-.task-form-trigger {
-  width: 100%;
-  padding: 0.85rem 1.25rem;
-  background: rgba(22, 24, 34, 0.6);
-  border: 1px dashed $color-border;
-  border-radius: $radius-md;
-  color: $color-text-muted;
-  font-family: inherit;
-  font-size: 0.925rem;
-  font-weight: 500;
-  cursor: pointer;
+.task-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(6, 8, 12, 0.75);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  transition: all 0.2s ease;
-
-  &:hover {
-    background: $color-surface;
-    border-color: $color-primary;
-    color: $color-primary;
-  }
-
-  &__icon {
-    stroke-width: 2.25;
-  }
+  padding: 1rem;
 }
 
-.task-form-wrapper {
-  margin-bottom: 1.25rem;
-}
-
-.task-form {
+.task-dialog {
+  width: 100%;
+  max-width: 580px;
   background: $color-surface;
-  border: 1px solid $color-border;
+  border: 1px solid $color-border-hover;
   border-radius: $radius-lg;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   padding: 1.35rem;
-  box-shadow: $shadow-card;
-
-  &--editing {
-    border-color: rgba(129, 140, 248, 0.45);
-  }
 
   &__header {
     display: flex;
@@ -74,18 +48,23 @@
     border-radius: $radius-sm;
     transition: all 0.15s ease;
 
-    &:hover {
+    &:hover:not(:disabled) {
       color: $color-text;
       background: $color-surface-hover;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
   }
 
   &__grid {
     display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
     gap: 0.85rem;
 
-    @media (max-width: 680px) {
+    @media (max-width: 560px) {
       grid-template-columns: 1fr;
     }
   }
@@ -146,7 +125,7 @@
 
   &__textarea {
     resize: vertical;
-    min-height: 52px;
+    min-height: 64px;
   }
 
   &__error {
@@ -154,6 +133,16 @@
     color: $color-danger;
     margin-top: 0.35rem;
     font-weight: 500;
+  }
+
+  &__server-error {
+    margin-top: 0.85rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: $radius-sm;
+    background: rgba(248, 113, 113, 0.1);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    color: $color-danger;
+    font-size: 0.825rem;
   }
 
   &__actions {
@@ -177,9 +166,14 @@
     cursor: pointer;
     transition: all 0.15s ease;
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: $color-surface-hover;
       color: $color-text;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
   }
 
@@ -195,12 +189,13 @@
     cursor: pointer;
     transition: all 0.15s ease;
 
-    &:hover {
+    &:hover:not(:disabled) {
       filter: brightness(1.1);
     }
 
-    &:active {
-      transform: scale(0.98);
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
   }
 }

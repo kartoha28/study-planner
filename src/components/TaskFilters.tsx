@@ -1,10 +1,12 @@
 import React from 'react';
-import type { FilterStatus, SortOrder } from '../types/task';
+import type { FilterStatus, PriorityFilter, SortOrder } from '../types/task';
 import './TaskFilters.scss';
 
 interface TaskFiltersProps {
   currentFilter: FilterStatus;
   onFilterChange: (filter: FilterStatus) => void;
+  currentPriority: PriorityFilter;
+  onPriorityChange: (priority: PriorityFilter) => void;
   totalCount: number;
   completedCount: number;
   uncompletedCount: number;
@@ -15,6 +17,8 @@ interface TaskFiltersProps {
 export const TaskFilters: React.FC<TaskFiltersProps> = ({
   currentFilter,
   onFilterChange,
+  currentPriority,
+  onPriorityChange,
   totalCount,
   completedCount,
   uncompletedCount,
@@ -54,6 +58,23 @@ export const TaskFilters: React.FC<TaskFiltersProps> = ({
       </div>
 
       <div className="task-filters__controls">
+        <div className="task-filters__sort-wrapper">
+          <label className="task-filters__sort-label" htmlFor="priority-filter">
+            Пріоритет:
+          </label>
+          <select
+            id="priority-filter"
+            className="task-filters__sort-select"
+            value={currentPriority}
+            onChange={(e) => onPriorityChange(e.target.value as PriorityFilter)}
+          >
+            <option value="all">Усі</option>
+            <option value="high">Високий</option>
+            <option value="medium">Середній</option>
+            <option value="low">Низький</option>
+          </select>
+        </div>
+
         <div className="task-filters__sort-wrapper">
           <label className="task-filters__sort-label" htmlFor="priority-sort">
             Сортування:

@@ -10,7 +10,6 @@ interface TaskListProps {
   error: string | null;
   onRetry: () => void;
   onToggle: (id: number) => void;
-  onSelectDetails: (task: Task) => void;
   onEdit: (task: Task) => void;
   onRequestDelete: (task: Task) => void;
 }
@@ -22,7 +21,6 @@ export const TaskList: React.FC<TaskListProps> = ({
   error,
   onRetry,
   onToggle,
-  onSelectDetails,
   onEdit,
   onRequestDelete,
 }) => {
@@ -135,7 +133,6 @@ export const TaskList: React.FC<TaskListProps> = ({
           key={task.id}
           task={task}
           onToggle={onToggle}
-          onSelectDetails={onSelectDetails}
           onEdit={onEdit}
           onRequestDelete={onRequestDelete}
         />
